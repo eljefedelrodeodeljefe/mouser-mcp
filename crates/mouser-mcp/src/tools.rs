@@ -358,6 +358,89 @@ pub async fn get_cart(c: &Client, p: &CartParams) -> Result<Value> {
     )
 }
 
+/// The header of Mouser's own template for its Price and Availability Assistant
+/// (`/Resources/Excel/MouserPriceAvailability.csv`, read 2026-11-28).
+pub const CART_CSV_HEADER: &str =
+    "Mouser or Manufacturer Part Number,Customer Part Number,Quantity 1,Quantity 2,Quantity 3";
+
+/// Lines the Price and Availability Assistant takes in one file.
+pub const CART_CSV_MAX_LINES: usize = 200;
+
+/// A cart as the CSV Mouser's Price and Availability Assistant imports: the template's
+/// header, one line per part, CRLF line ends. Returns the text and what had to be changed
+/// or left out.
+pub fn cart_csv(cart: &CartResponseRoot) -> (String, usize, Vec<String>) {
+    const DELIMITERS: [char; 3] = [',', '|', '\t'];
+    let mut csv = format!("{CART_CSV_HEADER}\r\n");
+    let mut warnings = Vec::new();
+    let mut lines = 0;
+    for (n, item) in cart.cart_items.iter().flatten().enumerate() {
+        let part = item.mouser_part_number.as_deref().unwrap_or("").trim();
+        let quantity = item.quantity.unwrap_or(0);
+        if part.is_empty() || quantity < 1 {
+            warnings.push(format!(
+                "cart line {} left out: no part number or quantity",
+                n + 1
+            ));
+            continue;
+        }
+        // Mouser reads comma, pipe and tab as delimiters and has no quoting rule.
+        if part.contains(DELIMITERS) || part.contains(['\r', '\n']) {
+            warnings.push(format!(
+                "cart line {} ({part:?}) left out: the part number holds a delimiter",
+                n + 1
+            ));
+            continue;
+        }
+        let customer = item
+            .cart_item_cust_part_number
+            .as_deref()
+            .unwrap_or("")
+            .trim();
+        let clean: String = customer
+            .chars()
+            .map(|c| {
+                if DELIMITERS.contains(&c) || c == '\r' || c == '\n' {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect();
+        if clean != customer {
+            warnings.push(format!(
+                "{part}: delimiters in the customer part number replaced by spaces"
+            ));
+        }
+        csv.push_str(&format!("{part},{clean},{quantity},,\r\n"));
+        lines += 1;
+    }
+    if lines > CART_CSV_MAX_LINES {
+        warnings.push(format!(
+            "{lines} lines: the Price and Availability Assistant takes {CART_CSV_MAX_LINES} per file, split it"
+        ));
+    }
+    (csv, lines, warnings)
+}
+
+pub async fn export_cart(c: &Client, p: &CartParams) -> Result<Value> {
+    let cart = c
+        .get_cart(
+            &p.cart_key,
+            p.country_code.as_deref(),
+            p.currency_code.as_deref(),
+        )
+        .await?;
+    let (csv, lines, warnings) = cart_csv(&cart);
+    Ok(json!({
+        "csv": csv,
+        "lines": lines,
+        "warnings": warnings,
+        "import_at": "https://www.mouser.com/en/price-availability/",
+        "note": "Save csv to a .csv file unchanged. Whoever gets it drops it on the Price and Availability Assistant and adds the result to a cart. Prices, packaging choices and schedules are not in the file.",
+    }))
+}
+
 pub async fn update_cart(c: &Client, p: &CartItemsParams) -> Result<Value> {
     to_value(
         c.update_cart(
@@ -777,6 +860,60 @@ mod tests {
             ..Default::default()
         })
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn export_cart_writes_mousers_template() {
+        use wiremock::matchers::{method, path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v1/cart"))
+            .and(query_param("cartKey", "cart-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(cart(json!([
+                {"MouserPartNumber": "139-VAT-10A+", "Quantity": 2, "CartItemCustPartNumber": "pad"},
+                {"MouserPartNumber": "530-415-0071-MM250", "Quantity": 16},
+                {"MouserPartNumber": "139-086-12SM", "Quantity": 6, "CartItemCustPartNumber": "a,b|c"},
+                {"MouserPartNumber": "139-X", "Quantity": 0},
+                {"MouserPartNumber": "bad,part", "Quantity": 1}
+            ]))))
+            .mount(&server)
+            .await;
+        let p = CartParams {
+            cart_key: "cart-1".into(),
+            country_code: None,
+            currency_code: None,
+        };
+        let v = export_cart(&order_client(&server), &p).await.unwrap();
+        assert_eq!(
+            v["csv"],
+            [
+                CART_CSV_HEADER,
+                "139-VAT-10A+,pad,2,,",
+                "530-415-0071-MM250,,16,,",
+                "139-086-12SM,a b c,6,,",
+                "",
+            ]
+            .join("\r\n")
+        );
+        assert_eq!(v["lines"], 3);
+        let w = v["warnings"].as_array().unwrap();
+        assert_eq!(w.len(), 3, "{w:?}");
+        assert!(w[0].as_str().unwrap().contains("139-086-12SM"));
+        assert!(w[1].as_str().unwrap().contains("line 4"));
+        assert!(w[2].as_str().unwrap().contains("delimiter"));
+    }
+
+    #[test]
+    fn cart_csv_warns_past_the_assistants_limit() {
+        let items: Vec<Value> = (0..201)
+            .map(|i| json!({"MouserPartNumber": format!("P-{i}"), "Quantity": 1}))
+            .collect();
+        let root: CartResponseRoot = serde_json::from_value(cart(json!(items))).unwrap();
+        let (csv, lines, warnings) = cart_csv(&root);
+        assert_eq!(lines, 201);
+        assert_eq!(csv.lines().count(), 202);
+        assert!(warnings[0].contains("200 per file"));
     }
 
     fn cart(lines: Value) -> Value {

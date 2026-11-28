@@ -251,9 +251,15 @@ Only the tools for the keys you configure are listed.
 | Key | Tools |
 |---|---|
 | Search API key | `search_by_keyword`, `search_by_keyword_and_manufacturer`, `search_by_part_number`, `search_by_part_number_and_manufacturer`, `list_manufacturers`, **`price_bom`** |
-| Cart and Order API key | carts: `get_cart`, `update_cart`, `add_cart_items`, `update_cart_items`, `remove_cart_item`, `insert_schedule_cart_items`, `update_schedule_cart_items`, `delete_all_schedule_cart_items`, `create_cart_from_order` |
+| Cart and Order API key | carts: `get_cart`, `export_cart`, `update_cart`, `add_cart_items`, `update_cart_items`, `remove_cart_item`, `insert_schedule_cart_items`, `update_schedule_cart_items`, `delete_all_schedule_cart_items`, `create_cart_from_order` |
 | | history: `order_history_by_date_filter`, `order_history_by_date_range`, `get_order_by_sales_order_number`, `get_order_by_web_order_number`, `get_order` |
 | | ordering: `query_order_options`, `list_order_currencies`, `list_order_countries`, `preview_order`, `submit_order`, `preview_order_from_order`, `submit_order_from_order` |
+
+`export_cart` returns a cart as CSV, to hand it to someone else: part number, customer part
+number and quantity per line, under the header of Mouser's own template for its
+[Price and Availability Assistant](https://www.mouser.com/en/price-availability/). Dropping
+the file there rebuilds the cart (200 lines per file). Prices, packaging choices and
+schedules are not in it.
 
 `price_bom` takes BOM lines (part number, quantity, your reference), looks them up ten per
 call by exact part number, picks the offer that covers the quantity from stock at the lowest
