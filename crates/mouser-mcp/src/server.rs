@@ -396,6 +396,16 @@ impl MouserServer {
     }
 
     #[tool(
+        description = "Export a cart as CSV to share it (reads it with MouserCart GetCart, GET /api/v1/cart): part number, customer part number and quantity per line, in the layout of Mouser's template for its Price and Availability Assistant, where the file can be dropped to rebuild the cart. Returns the text in `csv`; save it to a file unchanged. Read-only"
+    )]
+    async fn export_cart(
+        &self,
+        Parameters(p): Parameters<CartParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        Self::done(tools::export_cart(&self.client, &p).await)
+    }
+
+    #[tool(
         description = "Replace a cart's contents (MouserCart UpdateCart, POST /api/v1/cart): parts not listed are REMOVED. Without cart_key Mouser creates a new cart and returns its CartKey. Requires MOUSER_ALLOW_CART_WRITES"
     )]
     async fn update_cart(
@@ -713,7 +723,7 @@ mod tests {
         let all = MouserServer::new(cfg(true, true), false, false)
             .unwrap()
             .tool_names();
-        assert_eq!(all.len(), 6 + 8 + 13, "{all:?}");
+        assert_eq!(all.len(), 6 + 8 + 14, "{all:?}");
         assert!(all.contains(&"submit_order".to_string()) && all.contains(&"get_cart".to_string()));
     }
 
