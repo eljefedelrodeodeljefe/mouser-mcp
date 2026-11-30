@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/eljefedelrodeodeljefe/mouser-mcp/compare/v0.8.0...v0.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** bump the cargo-minor group across 1 directory with 2 updates ([a93177a](https://github.com/eljefedelrodeodeljefe/mouser-mcp/commit/a93177ad80f955d3460f67f0ae7a2e6495189e80))
+* **deps:** bump the cargo-minor group across 1 directory with 2 updates ([7ae6d85](https://github.com/eljefedelrodeodeljefe/mouser-mcp/commit/7ae6d857642810f276b0d30774426bc59398e226))
+
 ## [0.8.0](https://github.com/eljefedelrodeodeljefe/mouser-mcp/compare/v0.7.1...v0.8.0) (2026-11-28)
 
 
