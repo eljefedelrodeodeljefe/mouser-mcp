@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/eljefedelrodeodeljefe/mouser-mcp/compare/v0.7.1...v0.8.0) (2026-11-28)
+
+
+### Features
+
+* export_cart returns a cart as CSV in Mouser's import layout ([6e2612a](https://github.com/eljefedelrodeodeljefe/mouser-mcp/commit/6e2612a09eb5a1079bdcaaa6d04a7a60816e2ac6))
+* export_cart returns a cart as CSV in Mouser's import layout ([c695366](https://github.com/eljefedelrodeodeljefe/mouser-mcp/commit/c695366e555067ad3f6c5dfe409c90a1cd5d9a8a))
+
+
+### Bug Fixes
+
+* **deps:** url 2.5.9 for RUSTSEC-2026-0592 ([cb9e00b](https://github.com/eljefedelrodeodeljefe/mouser-mcp/commit/cb9e00b38a231807a2dea459121ae5d98a985d35))
+
 ## [0.7.1](https://github.com/eljefedelrodeodeljefe/mouser-mcp/compare/v0.7.0...v0.7.1) (2026-11-19)
 
 
