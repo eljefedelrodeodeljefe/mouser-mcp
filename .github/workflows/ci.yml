@@ -35,24 +35,33 @@ jobs:
     name: CI / pre-commit (prek)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The cargo hooks are the format, clippy and test jobs below; running them here
+    # too built the workspace twice. Without them this job needs no Rust toolchain.
+    env:
+      SKIP: cargo-fmt,cargo-clippy,cargo-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: nightly
-          components: rustfmt
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: stable
-          components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: "22"
       - run: npm install -g markdownlint-cli2@0.17.2 # = .pre-commit-config.yaml
-      - run: cargo +nightly install --locked prek@0.5.2
+      # The release binary, checked against a pinned checksum, instead of
+      # `cargo install` (2.5 min from source on every run).
+      - name: Install prek (pinned, checksum-verified)
+        env:
+          PREK_VERSION: "0.5.2"
+          PREK_SHA256: a4d51a463cb15ee2929368cc4884eec4ef33dce3ff5101b40e8ad7e1205b8f40
+        run: |
+          set -euo pipefail
+          cd /tmp
+          tarball=prek-x86_64-unknown-linux-gnu.tar.gz
+          curl -sSfLO "https://github.com/j178/prek/releases/download/v${PREK_VERSION}/${tarball}"
+          echo "${PREK_SHA256}  ${tarball}" | sha256sum -c -
+          tar -xzf "$tarball"
+          sudo install -m 0755 prek-x86_64-unknown-linux-gnu/prek /usr/local/bin/prek
+          prek --version
       - run: prek run --all-files
 
   check:
